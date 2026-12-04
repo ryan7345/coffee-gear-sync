@@ -1,1 +1,145 @@
 sync_coffee_gear.py
+import os
+import json
+import urllib.parse
+import requests
+from pydantic import BaseModel, Field
+from google import genai
+from google.genai import types
+from supabase import create_client, Client
+
+SCRAPECREATORS_API_KEY = os.environ.get("SCRAPECREATORS_API_KEY")
+GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
+SUPABASE_URL = os.environ.get("SUPABASE_URL")
+SUPABASE_SERVICE_KEY = os.environ.get("SUPABASE_SERVICE_KEY")
+SHOPEE_AFFILIATE_PARAMS = os.environ.get("SHOPEE_AFFILIATE_PARAMS", "")
+
+gemini_client = genai.Client(api_key=GEMINI_API_KEY)
+supabase: Client = create_client(SUPABASE_URL, SUPABASE_SERVICE_KEY)
+
+class CoffeeGearInfo(BaseModel):
+    is_coffee_gear_review: bool = Field(
+        description="這部影片是否為具體的咖啡器材評測或開箱？若只是純拉花教學、咖啡廳Vlog或無關內容請填 False"
+    )
+    name: str = Field(description="器材完整型號名稱，保留英文型號，例如: 'Timemore Sculptor 064S' 或 'Fellow Ode Gen 2'")
+    brand: str = Field(description="品牌名稱，例如: 'Timemore 泰摩'、'Fellow'、'Breville'")
+    category: str = Field(description="只能從以下四選一: '磨豆機', '義式機', '手沖器材', '咖啡配件'")
+    price_range: str = Field(description="預估價格區間（請換算或標註台幣約略區間或美金，例如: '約 NT$18,000 - $22,000'）")
+    specs: list[str] = Field(description="3到5個核心硬體規格標籤，繁體中文，例如: ['64mm 鍍鈦平刀', '800-1200 RPM 可調轉速', '磁吸接粉杯']")
+    summary: str = Field(description="100字以內的繁體中文評測重點摘要，點出這台機器的核心定位與適合族群")
+    pros: list[str] = Field(description="3個主要優點（繁體中文）")
+    cons: list[str] = Field(description="2到3個主要缺點或購買前注意事項（繁體中文）")
+    shopee_search_keyword: str = Field(description="最適合在台灣蝦皮搜尋此商品的精簡關鍵字，例如: 'Timemore 064S 磨豆機'")
+
+def search_youtube_videos(query: str, max_results: int = 5) -> list[dict]:
+    url = "https://scrapecreators.com"
+    headers = {"x-api-key": SCRAPECREATORS_API_KEY}
+    params = {"query": query}
+
+    resp = requests.get(url, headers=headers, params=params, timeout=30)
+    resp.raise_for_status()
+    data = resp.json()
+
+    videos = data.get("videos") or data.get("items") or []
+    return videos[:max_results]
+
+def get_video_transcript(video_url: str) -> str:
+    url = "https://scrapecreators.com"
+    headers = {"x-api-key": SCRAPECREATORS_API_KEY}
+    params = {"url": video_url}
+
+    resp = requests.get(url, headers=headers, params=params, timeout=30)
+    if resp.status_code != 200:
+        return ""
+    data = resp.json()
+
+    transcript_text = data.get("transcript_only_text") or ""
+    if not transcript_text and isinstance(data.get("transcript"), list):
+        transcript_text = " ".join([item.get("text", "") for item in data["transcript"]])
+
+    return transcript_text[:6000]
+
+def build_shopee_fallback_url(keyword: str) -> str:
+    encoded_kw = urllib.parse.quote(keyword)
+    base_url = f"https://shopee.tw{encoded_kw}"
+    if SHOPEE_AFFILIATE_PARAMS:
+        return f"{base_url}&{SHOPEE_AFFILIATE_PARAMS.lstrip('&?')}"
+    return base_url
+
+def run_sync(search_queries: list[str]):
+    for query in search_queries:
+        print(f"🔍 正在搜尋關鍵字: {query}")
+        videos = search_youtube_videos(query, max_results=4)
+
+        for v in videos:
+            video_url = v.get("url") or (f"https://youtube.com{v.get('id')}" if v.get("id") else None)
+            video_title = v.get("title", "")
+            thumbnail_url = v.get("thumbnail") or (v.get("thumbnails", [{}])[0].get("url") if v.get("thumbnails") else "")
+
+            if not video_url:
+                continue
+
+            existing = supabase.table("coffee_gear").select("id").eq("video_url", video_url).execute()
+            if existing.data:
+                print(f"⏭️ 已存在，跳過: {video_title}")
+                continue
+
+            print(f"📥 抓取逐字稿: {video_title}")
+            transcript = get_video_transcript(video_url)
+            if len(transcript) < 100:
+                print(f"⚠️ 逐字稿過短或無字幕，跳過: {video_title}")
+                continue
+
+            prompt = f"""
+            請分析以下 YouTube 咖啡器材影片的標題與逐字稿，萃取出結構化的繁體中文器材情報。
+            影片標題: {video_title}
+            影片逐字稿節錄:
+            {transcript}
+            """
+
+            try:
+                ai_resp = gemini_client.models.generate_content(
+                    model="gemini-2.5-flash",
+                    contents=prompt,
+                    config=types.GenerateContentConfig(
+                        response_mime_type="application/json",
+                        response_schema=CoffeeGearInfo,
+                        temperature=0.2,
+                    ),
+                )
+                gear_data = json.loads(ai_resp.text)
+
+                if not gear_data.get("is_coffee_gear_review"):
+                    print(f"🚫 非器材評測影片，跳過: {video_title}")
+                    continue
+
+                shopee_url = build_shopee_fallback_url(gear_data["shopee_search_keyword"])
+                row = {
+                    "name": gear_data["name"],
+                    "brand": gear_data["brand"],
+                    "category": gear_data["category"],
+                    "price_range": gear_data["price_range"],
+                    "specs": gear_data["specs"],
+                    "summary": gear_data["summary"],
+                    "pros": gear_data["pros"],
+                    "cons": gear_data["cons"],
+                    "video_title": video_title,
+                    "video_url": video_url,
+                    "thumbnail_url": thumbnail_url,
+                    "shopee_url": shopee_url,
+                    "shopee_promo_text": "搜尋蝦皮現貨 / 比價",
+                }
+
+                supabase.table("coffee_gear").upsert(row, on_conflict="video_url").execute()
+                print(f"✅ 成功寫入看板: {gear_data['name']} ({gear_data['category']})")
+
+            except Exception as e:
+                print(f"❌ 處理失敗 ({video_title}): {e}")
+
+if __name__ == "__main__":
+    QUERIES = [
+        "coffee grinder review 2026",
+        "espresso machine review 2026",
+        "pour over coffee gear 2026",
+    ]
+    run_sync(QUERIES)
