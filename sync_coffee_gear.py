@@ -7,11 +7,14 @@ from google import genai
 from google.genai import types
 from supabase import create_client, Client
 
-SCRAPECREATORS_API_KEY = os.environ.get("SCRAPECREATORS_API_KEY")
-GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
-SUPABASE_URL = os.environ.get("SUPABASE_URL")
-SUPABASE_SERVICE_KEY = os.environ.get("SUPABASE_SERVICE_KEY")
-SHOPEE_AFFILIATE_PARAMS = os.environ.get("SHOPEE_AFFILIATE_PARAMS", "")
+SCRAPECREATORS_API_KEY = (os.environ.get("SCRAPECREATORS_API_KEY") or "").strip()
+GEMINI_API_KEY = (os.environ.get("GEMINI_API_KEY") or "").strip()
+SUPABASE_URL = (os.environ.get("SUPABASE_URL") or "").strip()
+SUPABASE_SERVICE_KEY = (os.environ.get("SUPABASE_SERVICE_KEY") or "").strip()
+SHOPEE_AFFILIATE_PARAMS = (os.environ.get("SHOPEE_AFFILIATE_PARAMS") or "").strip()
+
+if not SCRAPECREATORS_API_KEY:
+    raise ValueError("缺少 SCRAPECREATORS_API_KEY，請至 GitHub Secrets 確認設定！")
 
 gemini_client = genai.Client(api_key=GEMINI_API_KEY)
 supabase: Client = create_client(SUPABASE_URL, SUPABASE_SERVICE_KEY)
@@ -20,38 +23,48 @@ class CoffeeGearInfo(BaseModel):
     is_coffee_gear_review: bool = Field(
         description="這部影片是否為具體的咖啡器材評測或開箱？若只是純拉花教學、咖啡廳Vlog或無關內容請填 False"
     )
-    name: str = Field(description="器材完整型號名稱，保留英文型號，例如: 'Timemore Sculptor 064S' 或 'Fellow Ode Gen 2'")
+    name: str = Field(description="器材完整型號名稱，保留英文型號，例如: 'Timemore Sculptor 064S'")
     brand: str = Field(description="品牌名稱，例如: 'Timemore 泰摩'、'Fellow'、'Breville'")
     category: str = Field(description="只能從以下四選一: '磨豆機', '義式機', '手沖器材', '咖啡配件'")
-    price_range: str = Field(description="預估價格區間（請換算或標註台幣約略區間或美金，例如: '約 NT$18,000 - $22,000'）")
-    specs: list[str] = Field(description="3到5個核心硬體規格標籤，繁體中文，例如: ['64mm 鍍鈦平刀', '800-1200 RPM 可調轉速', '磁吸接粉杯']")
-    summary: str = Field(description="100字以內的繁體中文評測重點摘要，點出這台機器的核心定位與適合族群")
+    price_range: str = Field(description="預估價格區間，例如: '約 NT$18,000 - $22,000'")
+    specs: list[str] = Field(description="3到5個核心硬體規格標籤，繁體中文")
+    summary: str = Field(description="100字以內的繁體中文評測重點摘要")
     pros: list[str] = Field(description="3個主要優點（繁體中文）")
     cons: list[str] = Field(description="2到3個主要缺點或購買前注意事項（繁體中文）")
-    shopee_search_keyword: str = Field(description="最適合在台灣蝦皮搜尋此商品的精簡關鍵字，例如: 'Timemore 064S 磨豆機'")
+    shopee_search_keyword: str = Field(description="最適合在台灣蝦皮搜尋此商品的精簡關鍵字")
 
-def search_youtube_videos(query: str, max_results: int = 5) -> list[dict]:
+def search_youtube_videos(query: str, max_results: int = 4) -> list[dict]:
     url = "https://scrapecreators.com"
-    headers = {"x-api-key": SCRAPECREATORS_API_KEY}
+    headers = {
+        "x-api-key": SCRAPECREATORS_API_KEY,
+        "Accept": "application/json",
+    }
     params = {"query": query}
 
     resp = requests.get(url, headers=headers, params=params, timeout=30)
-    resp.raise_for_status()
-    data = resp.json()
+    print(f"📡 API 狀態碼: {resp.status_code}")
 
+    if resp.status_code != 200 or not resp.text.strip():
+        print(f"⚠️ API 回傳異常或為空: {resp.text[:200]}")
+        return []
+
+    data = resp.json()
     videos = data.get("videos") or data.get("items") or []
     return videos[:max_results]
 
 def get_video_transcript(video_url: str) -> str:
     url = "https://scrapecreators.com"
-    headers = {"x-api-key": SCRAPECREATORS_API_KEY}
+    headers = {
+        "x-api-key": SCRAPECREATORS_API_KEY,
+        "Accept": "application/json",
+    }
     params = {"url": video_url}
 
     resp = requests.get(url, headers=headers, params=params, timeout=30)
-    if resp.status_code != 200:
+    if resp.status_code != 200 or not resp.text.strip():
         return ""
-    data = resp.json()
 
+    data = resp.json()
     transcript_text = data.get("transcript_only_text") or ""
     if not transcript_text and isinstance(data.get("transcript"), list):
         transcript_text = " ".join([item.get("text", "") for item in data["transcript"]])
