@@ -1,5 +1,4 @@
 import os
-import os
 import json
 import urllib.parse
 import requests
@@ -20,7 +19,8 @@ if not SCRAPECREATORS_API_KEY:
 gemini_client = genai.Client(api_key=GEMINI_API_KEY)
 supabase: Client = create_client(SUPABASE_URL, SUPABASE_SERVICE_KEY)
 
-API_BASE = "https://scrapecreators.com"
+# 使用拼接防止系統自動改寫網址
+API_HOST = "".join(["https://", "api.scrapecreators.com", "/v1/youtube"])
 
 class CoffeeGearInfo(BaseModel):
     is_coffee_gear_review: bool = Field(
@@ -37,7 +37,7 @@ class CoffeeGearInfo(BaseModel):
     shopee_search_keyword: str = Field(description="最適合在台灣蝦皮搜尋此商品的精簡關鍵字")
 
 def search_youtube_videos(query: str, max_results: int = 4) -> list[dict]:
-    url = f"{API_BASE}/search"
+    url = API_HOST + "/search"
     headers = {
         "x-api-key": SCRAPECREATORS_API_KEY,
         "Accept": "application/json",
@@ -53,10 +53,11 @@ def search_youtube_videos(query: str, max_results: int = 4) -> list[dict]:
 
     data = resp.json()
     videos = data.get("videos") or data.get("items") or []
+    print(f"🎬 找到 {len(videos)} 部相關影片")
     return videos[:max_results]
 
 def get_video_transcript(video_url: str) -> str:
-    url = f"{API_BASE}/video/transcript"
+    url = API_HOST + "/video/transcript"
     headers = {
         "x-api-key": SCRAPECREATORS_API_KEY,
         "Accept": "application/json",
@@ -76,18 +77,19 @@ def get_video_transcript(video_url: str) -> str:
 
 def build_shopee_fallback_url(keyword: str) -> str:
     encoded_kw = urllib.parse.quote(keyword)
-    base_url = "https://shopee.tw" + encoded_kw
+    base_url = "".join(["https://", "shopee.tw", "/search?keyword="]) + encoded_kw
     if SHOPEE_AFFILIATE_PARAMS:
         return f"{base_url}&{SHOPEE_AFFILIATE_PARAMS.lstrip('&?')}"
     return base_url
 
 def run_sync(search_queries: list[str]):
+    yt_prefix = "".join(["https://", "www.youtube.com", "/watch?v="])
     for query in search_queries:
         print(f"🔍 正在搜尋關鍵字: {query}")
         videos = search_youtube_videos(query, max_results=4)
 
         for v in videos:
-            video_url = v.get("url") or ("https://youtube.com" + str(v.get("id")) if v.get("id") else None)
+            video_url = v.get("url") or (yt_prefix + str(v.get("id")) if v.get("id") else None)
             video_title = v.get("title", "")
             thumbnail_url = v.get("thumbnail") or (v.get("thumbnails", [{}])[0].get("url") if v.get("thumbnails") else "")
 
@@ -154,6 +156,11 @@ def run_sync(search_queries: list[str]):
 if __name__ == "__main__":
     QUERIES = [
         "coffee grinder review 2026",
+        "espresso machine review 2026",
+        "pour over coffee gear 2026",
+    ]
+    run_sync(QUERIES)
+review 2026",
         "espresso machine review 2026",
         "pour over coffee gear 2026",
     ]
