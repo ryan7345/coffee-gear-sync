@@ -19,17 +19,18 @@ if not SCRAPECREATORS_API_KEY:
 gemini_client = genai.Client(api_key=GEMINI_API_KEY)
 supabase: Client = create_client(SUPABASE_URL, SUPABASE_SERVICE_KEY)
 
-# 使用拼接防止系統自動改寫網址
-API_HOST = "".join(["https://", "api.scrapecreators.com", "/v1/youtube"])
+API_HOST = "".join(["https://", "://scrapecreators.com", "/v1/youtube"])
 
 class CoffeeGearInfo(BaseModel):
     is_coffee_gear_review: bool = Field(
         description="這部影片是否為具體的咖啡器材評測或開箱？若只是純拉花教學、咖啡廳Vlog或無關內容請填 False"
     )
     name: str = Field(description="器材完整型號名稱，保留英文型號，例如: 'Timemore Sculptor 064S'")
-     brand: str = Field(description="品牌名稱，若屬於以下五大品牌請務必統一使用此標準名稱: '1Zpresso'、'Timemore 泰摩'、'Fellow'、'Flair'、'Acaia'；其他品牌則輸出英文或常見中文品牌名"
+    brand: str = Field(
+        description="品牌名稱，若屬於以下五大品牌請務必統一使用此標準名稱: '1Zpresso'、'Timemore 泰摩'、'Fellow'、'Flair'、'Acaia'；其他品牌則輸出英文或常見中文品牌名"
     )
-    category: str = Field(description="只能從以下選項擇一: '手搖磨豆機', '電動磨豆機', '手沖與溫控壺', '手動義式機', '咖啡電子秤', '義式機與配件'"
+    category: str = Field(
+        description="只能從以下選項擇一: '手搖磨豆機', '電動磨豆機', '手沖與溫控壺', '手動義式機', '咖啡電子秤', '義式機與配件'"
     )
     price_range: str = Field(description="預估價格區間，例如: '約 NT$18,000 - $22,000'")
     specs: list[str] = Field(description="3到5個核心硬體規格標籤，繁體中文")
@@ -85,7 +86,7 @@ def build_shopee_fallback_url(keyword: str) -> str:
     return base_url
 
 def run_sync(search_queries: list[str]):
-    yt_prefix = "".join(["https://", "www.youtube.com", "/watch?v="])
+    yt_prefix = "".join(["https://", "://youtube.com", "/watch?v="])
     for query in search_queries:
         print(f"🔍 正在搜尋關鍵字: {query}")
         videos = search_youtube_videos(query, max_results=4)
