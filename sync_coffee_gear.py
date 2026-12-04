@@ -158,14 +158,12 @@ def run_sync(search_queries: list[str]):
 
 if __name__ == "__main__":
     QUERIES = [
-        # --- 台灣 / 繁體中文在地實測（蝦皮現貨度最高） ---
-        "磨豆機 開箱 評測 2026",
-        "1Zpresso Timemore 磨豆機 評測",
-        "手沖咖啡 器材 電子秤 開箱 推薦",
-        "家用 義式咖啡機 評測 推薦",
-        # --- 全球英文首發深度評測（搶先掌握最新型號） ---
-        "1Zpresso Timemore Fellow grinder review 2026",
-        "Flair Acaia coffee gear review 2026",
-        "best espresso machine coffee grinder 2026",
+        "Hario V60 Switch dripper review",
+        "Breville Bambino Barista Express review",
+        "Niche Zero DF64 grinder review",
+        "Comandante C40 grinder review",
+        "Wacaco Picopresso Outin Nano review",
+        "手沖壺 溫控 評測 推薦",
+        "家用 磨豆機 推薦 比較",
     ]
     run_sync(QUERIES)
