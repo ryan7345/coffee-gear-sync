@@ -27,8 +27,10 @@ class CoffeeGearInfo(BaseModel):
         description="這部影片是否為具體的咖啡器材評測或開箱？若只是純拉花教學、咖啡廳Vlog或無關內容請填 False"
     )
     name: str = Field(description="器材完整型號名稱，保留英文型號，例如: 'Timemore Sculptor 064S'")
-    brand: str = Field(description="品牌名稱，例如: 'Timemore 泰摩'、'Fellow'、'Breville'")
-    category: str = Field(description="只能從以下四選一: '磨豆機', '義式機', '手沖器材', '咖啡配件'")
+     brand: str = Field(description="品牌名稱，若屬於以下五大品牌請務必統一使用此標準名稱: '1Zpresso'、'Timemore 泰摩'、'Fellow'、'Flair'、'Acaia'；其他品牌則輸出英文或常見中文品牌名"
+    )
+    category: str = Field(description="只能從以下選項擇一: '手搖磨豆機', '電動磨豆機', '手沖與溫控壺', '手動義式機', '咖啡電子秤', '義式機與配件'"
+    )
     price_range: str = Field(description="預估價格區間，例如: '約 NT$18,000 - $22,000'")
     specs: list[str] = Field(description="3到5個核心硬體規格標籤，繁體中文")
     summary: str = Field(description="100字以內的繁體中文評測重點摘要")
