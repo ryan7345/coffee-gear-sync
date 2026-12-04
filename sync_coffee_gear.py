@@ -160,8 +160,3 @@ if __name__ == "__main__":
         "pour over coffee gear 2026",
     ]
     run_sync(QUERIES)
-review 2026",
-        "espresso machine review 2026",
-        "pour over coffee gear 2026",
-    ]
-    run_sync(QUERIES)
