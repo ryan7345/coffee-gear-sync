@@ -1,4 +1,5 @@
 import os
+import os
 import json
 import urllib.parse
 import requests
@@ -19,6 +20,8 @@ if not SCRAPECREATORS_API_KEY:
 gemini_client = genai.Client(api_key=GEMINI_API_KEY)
 supabase: Client = create_client(SUPABASE_URL, SUPABASE_SERVICE_KEY)
 
+API_BASE = "https://scrapecreators.com"
+
 class CoffeeGearInfo(BaseModel):
     is_coffee_gear_review: bool = Field(
         description="這部影片是否為具體的咖啡器材評測或開箱？若只是純拉花教學、咖啡廳Vlog或無關內容請填 False"
@@ -34,7 +37,7 @@ class CoffeeGearInfo(BaseModel):
     shopee_search_keyword: str = Field(description="最適合在台灣蝦皮搜尋此商品的精簡關鍵字")
 
 def search_youtube_videos(query: str, max_results: int = 4) -> list[dict]:
-    url = "https://scrapecreators.com"
+    url = f"{API_BASE}/search"
     headers = {
         "x-api-key": SCRAPECREATORS_API_KEY,
         "Accept": "application/json",
@@ -42,10 +45,10 @@ def search_youtube_videos(query: str, max_results: int = 4) -> list[dict]:
     params = {"query": query}
 
     resp = requests.get(url, headers=headers, params=params, timeout=30)
-    print(f"📡 API 狀態碼: {resp.status_code}")
+    print(f"📡 搜尋 API 狀態碼: {resp.status_code}")
 
     if resp.status_code != 200 or not resp.text.strip():
-        print(f"⚠️ API 回傳異常或為空: {resp.text[:200]}")
+        print(f"⚠️ API 回傳異常: {resp.text[:200]}")
         return []
 
     data = resp.json()
@@ -53,7 +56,7 @@ def search_youtube_videos(query: str, max_results: int = 4) -> list[dict]:
     return videos[:max_results]
 
 def get_video_transcript(video_url: str) -> str:
-    url = "https://scrapecreators.com"
+    url = f"{API_BASE}/video/transcript"
     headers = {
         "x-api-key": SCRAPECREATORS_API_KEY,
         "Accept": "application/json",
@@ -73,7 +76,7 @@ def get_video_transcript(video_url: str) -> str:
 
 def build_shopee_fallback_url(keyword: str) -> str:
     encoded_kw = urllib.parse.quote(keyword)
-    base_url = f"https://shopee.tw{encoded_kw}"
+    base_url = "https://shopee.tw" + encoded_kw
     if SHOPEE_AFFILIATE_PARAMS:
         return f"{base_url}&{SHOPEE_AFFILIATE_PARAMS.lstrip('&?')}"
     return base_url
@@ -84,7 +87,7 @@ def run_sync(search_queries: list[str]):
         videos = search_youtube_videos(query, max_results=4)
 
         for v in videos:
-            video_url = v.get("url") or (f"https://youtube.com{v.get('id')}" if v.get("id") else None)
+            video_url = v.get("url") or ("https://youtube.com" + str(v.get("id")) if v.get("id") else None)
             video_title = v.get("title", "")
             thumbnail_url = v.get("thumbnail") or (v.get("thumbnails", [{}])[0].get("url") if v.get("thumbnails") else "")
 
