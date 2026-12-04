@@ -157,8 +157,10 @@ def run_sync(search_queries: list[str]):
 
 if __name__ == "__main__":
     QUERIES = [
-        "coffee grinder review 2026",
-        "espresso machine review 2026",
-        "pour over coffee gear 2026",
+        "1Zpresso grinder review 2026",
+        "Timemore coffee grinder scale review 2026",
+        "Fellow Ode Opus Stagg review 2026",
+        "Flair espresso maker review 2026",
+        "Acaia coffee scale review 2026",
     ]
     run_sync(QUERIES)
