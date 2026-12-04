@@ -30,7 +30,7 @@ class CoffeeGearInfo(BaseModel):
         description="品牌名稱，若屬於以下五大品牌請務必統一使用此標準名稱: '1Zpresso'、'Timemore 泰摩'、'Fellow'、'Flair'、'Acaia'；其他品牌則輸出英文或常見中文品牌名"
     )
     category: str = Field(
-        description="只能從以下選項擇一: '手搖磨豆機', '電動磨豆機', '手沖與溫控壺', '手動義式機', '咖啡電子秤', '義式機與配件'"
+        description="只能從以下選項擇一: '手沖濾杯', '咖啡濾紙', '手搖磨豆機', '電動磨豆機', '手沖與溫控壺', '手動義式機', '咖啡電子秤', '義式機與配件'"
     )
     price_range: str = Field(description="預估價格區間，例如: '約 NT$18,000 - $22,000'")
     specs: list[str] = Field(description="3到5個核心硬體規格標籤，繁體中文")
@@ -158,12 +158,13 @@ def run_sync(search_queries: list[str]):
 
 if __name__ == "__main__":
     QUERIES = [
-        "Hario V60 Switch dripper review",
-        "Breville Bambino Barista Express review",
-        "Niche Zero DF64 grinder review",
-        "Comandante C40 grinder review",
-        "Wacaco Picopresso Outin Nano review",
-        "手沖壺 溫控 評測 推薦",
-        "家用 磨豆機 推薦 比較",
+        # --- 各類手沖濾杯評測（錐形/平底/浸漬式） ---
+        "手沖濾杯 評測 推薦 比較",
+        "Hario V60 Switch Origami 濾杯 開箱",
+        "Orea V4 Kalita Wave dripper review",
+        # --- 高回購率咖啡濾紙實測比較 ---
+        "咖啡濾紙 評測 比較 推薦",
+        "Cafec 三洋濾紙 麻濾紙 實測",
+        "coffee filter paper comparison Cafec Hario Sibarist",
     ]
     run_sync(QUERIES)
