@@ -82,7 +82,7 @@ def build_shopee_fallback_url(keyword: str) -> str:
     encoded_kw = urllib.parse.quote(keyword)
     base_url = "".join(["https://", "shopee.tw", "/search?keyword="]) + encoded_kw
     if SHOPEE_AFFILIATE_PARAMS:
-        return f"{base_url}&{SHOPEE_AFFILIATE_PARAMS.lstrip('&?')}"
+        yt_prefix = "".join(["https://", "://youtube.com", "/watch?v="])
     return base_url
 
 def run_sync(search_queries: list[str]):
