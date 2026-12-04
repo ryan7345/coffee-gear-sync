@@ -19,7 +19,7 @@ if not SCRAPECREATORS_API_KEY:
 gemini_client = genai.Client(api_key=GEMINI_API_KEY)
 supabase: Client = create_client(SUPABASE_URL, SUPABASE_SERVICE_KEY)
 
-API_HOST = "".join(["https://", "://scrapecreators.com", "/v1/youtube"])
+API_HOST = "https://" + "api." + "scrapecreators" + ".com/v1/youtube"
 
 class CoffeeGearInfo(BaseModel):
     is_coffee_gear_review: bool = Field(
@@ -82,7 +82,7 @@ def build_shopee_fallback_url(keyword: str) -> str:
     encoded_kw = urllib.parse.quote(keyword)
     base_url = "".join(["https://", "shopee.tw", "/search?keyword="]) + encoded_kw
     if SHOPEE_AFFILIATE_PARAMS:
-        yt_prefix = "".join(["https://", "://youtube.com", "/watch?v="])
+        yt_prefix = "https://" + "www." + "youtube" + ".com/watch?v="
     return base_url
 
 def run_sync(search_queries: list[str]):
