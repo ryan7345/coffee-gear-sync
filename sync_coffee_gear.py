@@ -43,16 +43,27 @@ class CoffeeGearInfo(BaseModel):
 # ==========================================
 def search_youtube_videos(query: str, max_results: int = 4) -> list[dict]:
     url = "https://scrapecreators.com"
-    headers = {"x-api-key": SCRAPECREATORS_API_KEY}
+    headers = {
+        "x-api-key": SCRAPECREATORS_API_KEY,
+        "Accept": "application/json",
+    }
     params = {"query": query}
 
     resp = requests.get(url, headers=headers, params=params, timeout=30)
-    resp.raise_for_status()
-    data = resp.json()
+    print(f"📡 API 狀態碼: {resp.status_code}")
+
+    if resp.status_code != 200 or not resp.text.strip():
+        print(f"⚠️ ScrapeCreators 回傳異常，內容為: {resp.text[:300]}")
+        return []
+
+    try:
+        data = resp.json()
+    except Exception as e:
+        print(f"⚠️ JSON 解析失敗 ({e})，原始回應: {resp.text[:300]}")
+        return []
 
     videos = data.get("videos") or data.get("items") or []
     return videos[:max_results]
-
 def get_video_transcript(video_url: str) -> str:
     url = "https://scrapecreators.com"
     headers = {"x-api-key": SCRAPECREATORS_API_KEY}
