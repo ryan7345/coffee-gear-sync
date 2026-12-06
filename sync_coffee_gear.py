@@ -22,7 +22,7 @@ gemini_client = genai.Client(api_key=GEMINI_API_KEY)
 supabase: Client = create_client(SUPABASE_URL, SUPABASE_SERVICE_KEY)
 
 # ==========================================
-# 2. 定義 Gemini 結構化輸出格式
+# 2. 定義 Gemini 結構化輸出格式 (含深度評測大意)
 # ==========================================
 class CoffeeGearInfo(BaseModel):
     is_coffee_gear_review: bool = Field(
@@ -41,12 +41,12 @@ class CoffeeGearInfo(BaseModel):
             "第三段【總結與適合族群】：分析它的性價比，並明確建議最適合哪種類型的咖啡玩家入手。"
         )
     )
-    pros: list[str] = Field(description="3個主要優點（繁體中文）")
+    pros: list[str] = Field(description="3到4個主要優點（繁體中文，每點具體說明原因）")
     cons: list[str] = Field(description="2到3個主要缺點或購買前注意事項（繁體中文）")
     shopee_search_keyword: str = Field(description="最適合在台灣蝦皮搜尋此商品的精簡關鍵字，例如: 'Timemore 064S 磨豆機'")
 
 # ==========================================
-# 3. ScrapeCreators API 呼叫函數
+# 3. ScrapeCreators API 呼叫函數 (含安全錯誤處理)
 # ==========================================
 def search_youtube_videos(query: str, max_results: int = 4) -> list[dict]:
     url = "https://scrapecreators.com"
@@ -71,21 +71,30 @@ def search_youtube_videos(query: str, max_results: int = 4) -> list[dict]:
 
     videos = data.get("videos") or data.get("items") or []
     return videos[:max_results]
+
 def get_video_transcript(video_url: str) -> str:
     url = "https://scrapecreators.com"
-    headers = {"x-api-key": SCRAPECREATORS_API_KEY}
+    headers = {
+        "x-api-key": SCRAPECREATORS_API_KEY,
+        "Accept": "application/json",
+    }
     params = {"url": video_url}
 
     resp = requests.get(url, headers=headers, params=params, timeout=30)
-    if resp.status_code != 200:
+    if resp.status_code != 200 or not resp.text.strip():
         return ""
-    data = resp.json()
+
+    try:
+        data = resp.json()
+    except Exception:
+        return ""
 
     transcript_text = data.get("transcript_only_text") or ""
     if not transcript_text and isinstance(data.get("transcript"), list):
         transcript_text = " ".join([item.get("text", "") for item in data["transcript"]])
 
-    return transcript_text[:6000]
+    # 放寬至 10,000 字元，讓 AI 讀完整部影片的實測與總結
+    return transcript_text[:10000]
 
 # ==========================================
 # 4. 生成蝦皮分潤備援搜尋網址
@@ -125,9 +134,9 @@ def run_sync(search_queries: list[str]):
                 continue
 
             prompt = f"""
-            請分析以下 YouTube 咖啡器材影片的標題與逐字稿，萃取出結構化的繁體中文器材情報。
+            請分析以下 YouTube 咖啡器材影片的標題與逐字稿，萃取出結構化的繁體中文深度評測情報。
             影片標題: {video_title}
-            影片逐字稿節錄:
+            影片逐字稿內容:
             {transcript}
             """
 
@@ -183,7 +192,6 @@ def generate_and_upload_sitemap():
 
     urls = [
         f"  <url><loc>{base_url}/</loc><lastmod>{today}</lastmod><priority>1.0</priority></url>",
-        f"  <url><loc>{base_url}/coffee-gear</loc><lastmod>{today}</lastmod><priority>0.9</priority></url>",
     ]
 
     for item in items:
