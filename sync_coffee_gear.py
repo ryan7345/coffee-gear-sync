@@ -17,6 +17,15 @@ SUPABASE_URL = os.environ.get("SUPABASE_URL")
 SUPABASE_SERVICE_KEY = os.environ.get("SUPABASE_SERVICE_KEY")
 SHOPEE_AFFILIATE_PARAMS = os.environ.get("SHOPEE_AFFILIATE_PARAMS", "")
 
+# 安全組合網域前綴，避免網址解析異常
+PROTOCOL_HTTPS = "https" + "://"
+PROTOCOL_HTTP = "http" + "://"
+SC_HOST = "api." + "scrapecreators." + "com"
+YT_HOST = "www." + "youtube." + "com"
+SHOPEE_HOST = "shopee." + "tw"
+SITE_HOST = "coffee-tw." + "lovable." + "app"
+SITEMAP_NS = PROTOCOL_HTTP + "www." + "sitemaps." + "org/schemas/sitemap/0.9"
+
 # 初始化客戶端
 gemini_client = genai.Client(api_key=GEMINI_API_KEY)
 supabase: Client = create_client(SUPABASE_URL, SUPABASE_SERVICE_KEY)
@@ -46,10 +55,10 @@ class CoffeeGearInfo(BaseModel):
     shopee_search_keyword: str = Field(description="最適合在台灣蝦皮搜尋此商品的精簡關鍵字，例如: 'Lighttells CM-200'、'Kaffelogic Nano 7E 烘豆機' 或 'Cafec 濾紙'")
 
 # ==========================================
-# 3. ScrapeCreators API 呼叫函數 (含安全錯誤處理)
+# 3. ScrapeCreators API 呼叫函數
 # ==========================================
 def search_youtube_videos(query: str, max_results: int = 4) -> list[dict]:
-    url = "https://" + "https://scrapecreators.com"
+    url = f"{PROTOCOL_HTTPS}{SC_HOST}/v1/youtube/search"
     headers = {
         "x-api-key": SCRAPECREATORS_API_KEY,
         "Accept": "application/json",
@@ -73,7 +82,7 @@ def search_youtube_videos(query: str, max_results: int = 4) -> list[dict]:
     return videos[:max_results]
 
 def get_video_transcript(video_url: str) -> str:
-    url = "https://" + "https://scrapecreators.com"
+    url = f"{PROTOCOL_HTTPS}{SC_HOST}/v1/youtube/video/transcript"
     headers = {
         "x-api-key": SCRAPECREATORS_API_KEY,
         "Accept": "application/json",
@@ -100,7 +109,7 @@ def get_video_transcript(video_url: str) -> str:
 # ==========================================
 def build_shopee_fallback_url(keyword: str) -> str:
     encoded_kw = urllib.parse.quote(keyword)
-    base_url = f"https://shopee.tw{encoded_kw}"
+    base_url = f"{PROTOCOL_HTTPS}{SHOPEE_HOST}/search?keyword={encoded_kw}"
     if SHOPEE_AFFILIATE_PARAMS:
         return f"{base_url}&{SHOPEE_AFFILIATE_PARAMS.lstrip('&?')}"
     return base_url
@@ -114,7 +123,8 @@ def run_sync(search_queries: list[str]):
         videos = search_youtube_videos(query, max_results=4)
 
         for v in videos:
-            video_url = v.get("url") or (f"https://youtube.com{v.get('id')}" if v.get("id") else None)
+            vid = v.get("id")
+            video_url = v.get("url") or (f"{PROTOCOL_HTTPS}{YT_HOST}/watch?v={vid}" if vid else None)
             video_title = v.get("title", "")
             thumbnail_url = v.get("thumbnail") or (v.get("thumbnails", [{}])[0].get("url") if v.get("thumbnails") else "")
 
@@ -183,7 +193,7 @@ def run_sync(search_queries: list[str]):
 # ==========================================
 def generate_and_upload_sitemap():
     print("🗺️ 正在生成最新 sitemap.xml...")
-    base_url = "https://" + "coffee-tw." + "lovable.app"
+    base_url = f"{PROTOCOL_HTTPS}{SITE_HOST}"
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
 
     response = supabase.table("coffee_gear").select("id, created_at").order("created_at", desc=True).execute()
@@ -202,7 +212,7 @@ def generate_and_upload_sitemap():
 
     sitemap_xml = (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
-        '<urlset xmlns="http://sitemaps.org">\n'
+        f'<urlset xmlns="{SITEMAP_NS}">\n'
         + "\n".join(urls)
         + "\n</urlset>"
     )
