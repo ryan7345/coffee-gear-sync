@@ -150,15 +150,12 @@ def run_sync(search_queries: list[str]):
             """
 
             try:
-                                 ai_resp = gemini_client.models.generate_content(
-                 model="gemini-3.5-flash-lite",
-                 contents=prompt,
-                 config=types.GenerateContentConfig(
-                     response_mime_type="application/json",
-                     response_schema=CoffeeGearInfo,
-                 ),
-             )
-
+                ai_resp = gemini_client.models.generate_content(
+                    model="gemini-3.5-flash-lite",
+                    contents=prompt,
+                    config=types.GenerateContentConfig(
+                        response_mime_type="application/json",
+                        response_schema=CoffeeGearInfo,
                     ),
                 )
                 gear_data = json.loads(ai_resp.text)
@@ -203,6 +200,7 @@ def generate_and_upload_sitemap():
 
     urls = [
         f"  <url><loc>{base_url}/</loc><lastmod>{today}</lastmod><priority>1.0</priority></url>",
+        f"  <url><loc>{base_url}/articles</loc><lastmod>{today}</lastmod><priority>0.9</priority></url>",
     ]
 
     for item in items:
