@@ -74,12 +74,11 @@ def generate_seo_article():
     """
 
     ai_resp = gemini_client.models.generate_content(
-        model="gemini-2.5-flash-lite",
+        model="gemini-3.5-flash-lite",
         contents=prompt,
         config=types.GenerateContentConfig(
             response_mime_type="application/json",
             response_schema=SeoArticle,
-            temperature=0.4,
         ),
     )
 
