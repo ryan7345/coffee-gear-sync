@@ -22,34 +22,34 @@ gemini_client = genai.Client(api_key=GEMINI_API_KEY)
 supabase: Client = create_client(SUPABASE_URL, SUPABASE_SERVICE_KEY)
 
 # ==========================================
-# 2. 定義 Gemini 結構化輸出格式 (含深度評測大意)
+# 2. 定義 Gemini 結構化輸出格式 (支援烘豆機、濾紙與深度評測大意)
 # ==========================================
 class CoffeeGearInfo(BaseModel):
     is_coffee_gear_review: bool = Field(
-        description="這部影片是否為具體的咖啡器材評測或開箱？若只是純拉花教學、咖啡廳Vlog或無關內容請填 False"
+        description="這部影片是否為具體的咖啡器材、烘豆機、色度儀或濾紙耗材的評測、實測或開箱？若只是純拉花教學、咖啡廳Vlog或無關內容請填 False"
     )
-    name: str = Field(description="器材完整型號名稱，保留英文型號，例如: 'Timemore Sculptor 064S' 或 'Fellow Ode Gen 2'")
-    brand: str = Field(description="品牌名稱，例如: 'Timemore 泰摩'、'Fellow'、'Breville'")
-    category: str = Field(description="只能從以下四選一: '磨豆機', '義式機', '手沖器材', '咖啡配件'")
-    price_range: str = Field(description="預估價格區間（請換算或標註台幣約略區間或美金，例如: '約 NT$18,000 - $22,000'）")
-    specs: list[str] = Field(description="3到5個核心硬體規格標籤，繁體中文，例如: ['64mm 鍍鈦平刀', '800-1200 RPM 可調轉速', '磁吸接粉杯']")
+    name: str = Field(description="器材完整型號名稱，保留英文型號，例如: 'Lighttells CM-200 咖啡焦糖化分析儀'、'Kaffelogic Nano 7E' 或 'Cafec 淺焙專用濾紙'")
+    brand: str = Field(description="品牌名稱，例如: 'Lighttells 萊特斯'、'Kaffelogic'、'Timemore 泰摩'、'Cafec 三洋產業'")
+    category: str = Field(description="只能從以下五選一: '磨豆機', '義式機', '手沖器材', '烘豆機', '咖啡配件'（濾紙、色度儀與消耗品請歸類在 '咖啡配件'，家用烘豆機請歸類在 '烘豆機'）")
+    price_range: str = Field(description="預估價格區間（請換算或標註台幣約略區間或美金，例如: '約 NT$25,000 - $32,000' 或 '約 NT$180 - $250'）")
+    specs: list[str] = Field(description="3到5個核心硬體或材質規格標籤，繁體中文，例如: ['200g 烘焙容量', '熱風式智慧控溫', '支援電腦曲線編輯'] 或 ['麻纖維材質', '無漂白紙漿', '01/02 錐形適用']")
     summary: str = Field(
         description=(
             "請撰寫 300 到 450 字的繁體中文深度評測大意（請使用換行符號 \\n\\n 分成三個自然段，不要使用 Markdown 符號如 ** 或 #）：\n"
-            "第一段【產品定位與設計亮點】：說明這台器材的核心設計、做工質感與主要賣點。\n"
-            "第二段【實測表現與風味體驗】：總結 YouTuber 實際測試的研磨均勻度、萃取穩定度、操作順手度或咖啡風味表現。\n"
-            "第三段【總結與適合族群】：分析它的性價比，並明確建議最適合哪種類型的咖啡玩家入手。"
+            "第一段【產品定位與設計亮點】：說明這台器材或耗材的核心設計、做工材質與主要賣點。\n"
+            "第二段【實測表現與風味體驗】：總結 YouTuber 實際測試的烘焙均勻度、流速控制、數據精準度或咖啡風味表現。\n"
+            "第三段【總結與適合族群】：分析它的性價比，並明確建議最適合哪種類型的咖啡玩家或自烘族群入手。"
         )
     )
     pros: list[str] = Field(description="3到4個主要優點（繁體中文，每點具體說明原因）")
     cons: list[str] = Field(description="2到3個主要缺點或購買前注意事項（繁體中文）")
-    shopee_search_keyword: str = Field(description="最適合在台灣蝦皮搜尋此商品的精簡關鍵字，例如: 'Timemore 064S 磨豆機'")
+    shopee_search_keyword: str = Field(description="最適合在台灣蝦皮搜尋此商品的精簡關鍵字，例如: 'Lighttells CM-200'、'Kaffelogic Nano 7E 烘豆機' 或 'Cafec 濾紙'")
 
 # ==========================================
 # 3. ScrapeCreators API 呼叫函數 (含安全錯誤處理)
 # ==========================================
 def search_youtube_videos(query: str, max_results: int = 4) -> list[dict]:
-    url = "https://scrapecreators.com"
+    url = "https://" + "https://scrapecreators.com"
     headers = {
         "x-api-key": SCRAPECREATORS_API_KEY,
         "Accept": "application/json",
@@ -73,7 +73,7 @@ def search_youtube_videos(query: str, max_results: int = 4) -> list[dict]:
     return videos[:max_results]
 
 def get_video_transcript(video_url: str) -> str:
-    url = "https://scrapecreators.com"
+    url = "https://" + "https://scrapecreators.com"
     headers = {
         "x-api-key": SCRAPECREATORS_API_KEY,
         "Accept": "application/json",
@@ -93,7 +93,6 @@ def get_video_transcript(video_url: str) -> str:
     if not transcript_text and isinstance(data.get("transcript"), list):
         transcript_text = " ".join([item.get("text", "") for item in data["transcript"]])
 
-    # 放寬至 10,000 字元，讓 AI 讀完整部影片的實測與總結
     return transcript_text[:10000]
 
 # ==========================================
@@ -134,7 +133,7 @@ def run_sync(search_queries: list[str]):
                 continue
 
             prompt = f"""
-            請分析以下 YouTube 咖啡器材影片的標題與逐字稿，萃取出結構化的繁體中文深度評測情報。
+            請分析以下 YouTube 咖啡器材、烘豆機或濾紙耗材影片的標題與逐字稿，萃取出結構化的繁體中文深度評測情報。
             影片標題: {video_title}
             影片逐字稿內容:
             {transcript}
@@ -217,10 +216,10 @@ def generate_and_upload_sitemap():
 
 if __name__ == "__main__":
     QUERIES = [
-        "coffee scale review 2026",
-        "electric gooseneck kettle coffee 2026",
-        "James Hoffmann coffee gear",
-        "Lance Hedrick grinder review",
+        "Lighttells CM-200 review",
+        "Kaffelogic Nano 7E coffee roaster review",
+        "home coffee roaster review 2026",
+        "pour over coffee filter paper comparison review",
     ]
     run_sync(QUERIES)
     generate_and_upload_sitemap()
