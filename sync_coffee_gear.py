@@ -150,8 +150,8 @@ def run_sync(search_queries: list[str]):
             """
 
             try:
-                ai_resp = gemini_client.models.generate_content(
-                    model="gemini-2.5-flash",
+                    ai_resp = gemini_client.models.generate_content(
+                    model="gemini-2.5-flash-lite",
                     contents=prompt,
                     config=types.GenerateContentConfig(
                         response_mime_type="application/json",
