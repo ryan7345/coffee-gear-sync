@@ -217,9 +217,10 @@ def generate_and_upload_sitemap():
 
 if __name__ == "__main__":
     QUERIES = [
-        "coffee grinder review 2026",
-        "espresso machine review 2026",
-        "pour over coffee gear 2026",
+        "coffee scale review 2026",
+        "electric gooseneck kettle coffee 2026",
+        "James Hoffmann coffee gear",
+        "Lance Hedrick grinder review",
     ]
     run_sync(QUERIES)
     generate_and_upload_sitemap()
