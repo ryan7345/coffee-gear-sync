@@ -33,7 +33,14 @@ class CoffeeGearInfo(BaseModel):
     category: str = Field(description="只能從以下四選一: '磨豆機', '義式機', '手沖器材', '咖啡配件'")
     price_range: str = Field(description="預估價格區間（請換算或標註台幣約略區間或美金，例如: '約 NT$18,000 - $22,000'）")
     specs: list[str] = Field(description="3到5個核心硬體規格標籤，繁體中文，例如: ['64mm 鍍鈦平刀', '800-1200 RPM 可調轉速', '磁吸接粉杯']")
-    summary: str = Field(description="100字以內的繁體中文評測重點摘要，點出這台機器的核心定位與適合族群")
+    summary: str = Field(
+        description=(
+            "請撰寫 300 到 450 字的繁體中文深度評測大意（請使用換行符號 \\n\\n 分成三個自然段，不要使用 Markdown 符號如 ** 或 #）：\n"
+            "第一段【產品定位與設計亮點】：說明這台器材的核心設計、做工質感與主要賣點。\n"
+            "第二段【實測表現與風味體驗】：總結 YouTuber 實際測試的研磨均勻度、萃取穩定度、操作順手度或咖啡風味表現。\n"
+            "第三段【總結與適合族群】：分析它的性價比，並明確建議最適合哪種類型的咖啡玩家入手。"
+        )
+    )
     pros: list[str] = Field(description="3個主要優點（繁體中文）")
     cons: list[str] = Field(description="2到3個主要缺點或購買前注意事項（繁體中文）")
     shopee_search_keyword: str = Field(description="最適合在台灣蝦皮搜尋此商品的精簡關鍵字，例如: 'Timemore 064S 磨豆機'")
