@@ -168,7 +168,7 @@ def run_sync(search_queries: list[str]):
 # ==========================================
 def generate_and_upload_sitemap():
     print("🗺️ 正在生成最新 sitemap.xml...")
-    base_url = "https://lovable.app"
+    base_url = "https://" + "coffee-tw." + "lovable.app"
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
 
     response = supabase.table("coffee_gear").select("id, created_at").order("created_at", desc=True).execute()
