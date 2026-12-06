@@ -36,7 +36,6 @@ class SeoArticle(BaseModel):
     )
 
 def generate_seo_article():
-    # 隨機挑選一個有足夠資料的器材類別
     categories = ["磨豆機", "義式機", "手沖器材", "烘豆機", "咖啡配件"]
     random.shuffle(categories)
 
@@ -74,7 +73,7 @@ def generate_seo_article():
     {gear_context}
     """
 
-        ai_resp = gemini_client.models.generate_content(
+    ai_resp = gemini_client.models.generate_content(
         model="gemini-2.5-flash-lite",
         contents=prompt,
         config=types.GenerateContentConfig(
@@ -101,7 +100,6 @@ def generate_seo_article():
     supabase.table("articles").upsert(row, on_conflict="slug").execute()
     print(f"✅ 成功發布深度文章：{article_data['title']}")
 
-    # 同步更新 Sitemap（把新文章加入 Google 索引清單）
     update_full_sitemap()
 
 def update_full_sitemap():
