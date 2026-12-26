@@ -2,6 +2,7 @@ import os
 import json
 import time
 import random
+from itertools import combinations
 from datetime import datetime, timezone
 from pydantic import BaseModel, Field
 from google import genai
@@ -24,24 +25,63 @@ MODEL_CHAIN = [
     "gemini-3.8-flash",
 ]
 RETRYABLE_CODES = {429, 500, 503, 504}
+RECENT_ARTICLE_LOOKBACK = 15
 
 gemini_client = genai.Client(api_key=GEMINI_API_KEY)
 supabase: Client = create_client(SUPABASE_URL, SUPABASE_SERVICE_KEY)
 
 # 2. 定義文章結構化輸出格式
 class SeoArticle(BaseModel):
-    title: str = Field(description="吸引台灣咖啡玩家點擊的 SEO 文章標題，包含年份 2026 與核心關鍵字，例如: '2026 最新家用磨豆機推薦評比：4 款熱門單劑量磨豆機規格與優缺點全解析'")
-    slug: str = Field(description="全英文小寫與連字號組成的網址代稱，必須獨特，例如: '2026-home-coffee-grinder-buying-guide-vol1'")
-    excerpt: str = Field(description="120字以內的文章精華導讀，適合放在文章列表卡片與 Google 搜尋結果摘要")
-    content: str = Field(
+    title: str = Field(
         description=(
-            "請撰寫 1000 到 1500 字的繁體中文專業咖啡器材選購指南（使用標準 Markdown 格式，包含 ## 二級標題、### 三級標題與項目符號）：\n"
-            "1. 開頭痛點共鳴：點出台灣咖啡玩家在挑選此類器材時最常遇到的困擾。\n"
-            "2. 選購核心指標教學：教讀者看懂關鍵規格（如刀盤材質、控溫結構、流速影響等）。\n"
-            "3. 各款器材深度點評與對比：逐一分析提供的這幾台器材各自適合什麼沖煮習慣、預算帶與真實優缺點。\n"
-            "4. 最終總結建議：給出明確的「如果你是XX型玩家，建議直接選哪一台」的購買結論。"
+            "吸引台灣咖啡玩家點擊的 SEO 標題，包含年份 2026、核心品類關鍵字與具體差異點，"
+            "控制在 32 個中文字以內，例如：'2026 家用磨豆機推薦：4 款熱門機種規格、殘粉與預算實評'"
         )
     )
+    slug: str = Field(
+        description="全英文小寫與連字號組成的網址代稱，必須獨特，例如: '2026-home-coffee-grinder-guide-20261226'"
+    )
+    excerpt: str = Field(
+        description="90 到 120 字的精華導讀，開門見山點出本文比較的機型定位差異與適合族群，適合放在搜尋摘要"
+    )
+    content: str = Field(
+        description=(
+            "請撰寫 1200 到 1600 字的繁體中文專業咖啡器材選購指南（標準 Markdown 格式，使用 ## 與 ### 階層標題，不要重複輸出 H1 主標題）：\n"
+            "1. 開頭結論速覽（約 120 字）：直接點出台灣玩家挑這類器材最常踩的坑，並先給一句話結論。\n"
+            "2. 快速規格對比表：使用簡潔的 Markdown 表格（欄位控制在 4 欄內：機型、參考價位、核心特色、最適合誰），所有數據嚴格來自提供的資料。\n"
+            "3. 選購核心指標：用白話解釋 3 個真正影響每天出杯體驗的規格（例如刀盤與殘粉、溫控穩定度、清潔與桌面空間）。\n"
+            "4. 各款器材實話點評：用 ### 逐一拆解每台器材的真實優勢、明確缺點與「誰不適合買」。\n"
+            "5. 依情境選購建議：條列「如果你是 XX 型玩家，直接選哪一台」與原因。\n"
+            "6. 常見問題 FAQ：文末附上 3 個台灣玩家最常搜的簡短問答（以 ### Q1. ... 呈現），每題回答 2 到 3 句。"
+        )
+    )
+
+def get_recent_gear_combos(limit: int = RECENT_ARTICLE_LOOKBACK) -> set[tuple]:
+    res = (
+        supabase.table("articles")
+        .select("related_gear_ids")
+        .order("created_at", desc=True)
+        .limit(limit)
+        .execute()
+    )
+    used_combos = set()
+    for row in res.data or []:
+        ids = row.get("related_gear_ids") or []
+        if len(ids) >= 2:
+            used_combos.add(tuple(sorted(str(i) for i in ids)))
+    return used_combos
+
+def pick_fresh_gears(candidates: list[dict], used_combos: set[tuple]) -> list[dict]:
+    target_size = min(4, len(candidates))
+    possible_combos = list(combinations(candidates, target_size))
+    random.shuffle(possible_combos)
+
+    for combo in possible_combos:
+        key = tuple(sorted(str(g["id"]) for g in combo))
+        if key not in used_combos:
+            return list(combo)
+
+    return list(possible_combos[0])
 
 def call_gemini_with_fallback(prompt: str, config: types.GenerateContentConfig):
     last_err = None
@@ -74,6 +114,7 @@ def generate_seo_article():
     categories = ["磨豆機", "義式機", "手沖器材", "烘豆機", "咖啡配件"]
     random.shuffle(categories)
 
+    used_combos = get_recent_gear_combos()
     selected_category = None
     gears = []
 
@@ -83,27 +124,33 @@ def generate_seo_article():
             .select("id, name, brand, category, price_range, specs, summary, pros, cons, thumbnail_url")
             .eq("category", cat)
             .order("created_at", desc=True)
-            .limit(4)
+            .limit(12)
             .execute()
         )
         if res.data and len(res.data) >= 2:
             selected_category = cat
-            gears = res.data
+            gears = pick_fresh_gears(res.data, used_combos)
             break
 
     if not gears:
         print("⚠️ 資料庫中尚無足夠的同類別器材可生成對比文章，結束執行。")
         return
 
-    print(f"✍️ 正在為類別【{selected_category}】生成深度選購指南（共參考 {len(gears)} 台器材）...")
+    gear_names = "、".join(g.get("name", "") for g in gears)
+    print(f"✍️ 正在為類別【{selected_category}】生成深度選購指南：{gear_names}")
 
     gear_context = json.dumps(gears, ensure_ascii=False, indent=2)
     today_tag = datetime.now(timezone.utc).strftime("%Y%m%d")
 
     prompt = f"""
-    你是一位台灣資深精品咖啡器材評測主編。請根據以下資料庫中真實收錄的【{selected_category}】器材資料，撰寫一篇高轉換率、具備深度選購價值的繁體中文比較指南文章。
-    請注意：slug 請加上日期後綴 '-{today_tag}' 以確保網址絕對不重複。
-    
+    你是一位跑過無數吧台與玩家家裡的台灣咖啡器材評測主編。請根據以下資料庫收錄的【{selected_category}】器材資料，寫一篇給台灣自煮玩家看的繁體中文選購比較指南。
+
+    寫作與資料規範：
+    1. 語氣像懂器材的老手直接給建議，多用短句與具體使用情境；禁止使用「在這個快節奏的時代」、「總而言之」、「無疑是最佳選擇」、「完美平衡」等空泛套話。
+    2. 缺點要講白話、講具體（例如清潔麻煩、佔檯面、噪音或升級空間有限），讓讀者知道哪種人該跳過。
+    3. 所有型號名稱、價格區間與規格只能引用下方 JSON 資料；資料裡沒寫到的數字一律寫「依官方或通路標示為準」，絕不自行編造。
+    4. slug 請加上日期後綴 '-{today_tag}' 以確保網址不重複。
+
     參考器材資料：
     {gear_context}
     """
