@@ -1,10 +1,11 @@
 import os
 import json
+import time
 import random
 from datetime import datetime, timezone
 from pydantic import BaseModel, Field
 from google import genai
-from google.genai import types
+from google.genai import errors, types
 from supabase import create_client, Client
 
 # 1. 讀取環境變數
@@ -16,6 +17,13 @@ PROTOCOL_HTTPS = "https" + "://"
 PROTOCOL_HTTP = "http" + "://"
 SITE_HOST = "coffee-tw." + "lovable." + "app"
 SITEMAP_NS = PROTOCOL_HTTP + "www." + "sitemaps." + "org/schemas/sitemap/0.9"
+
+MODEL_CHAIN = [
+    "gemini-3.5-flash-lite",
+    "gemini-3.1-flash-lite",
+    "gemini-3.8-flash",
+]
+RETRYABLE_CODES = {429, 500, 503, 504}
 
 gemini_client = genai.Client(api_key=GEMINI_API_KEY)
 supabase: Client = create_client(SUPABASE_URL, SUPABASE_SERVICE_KEY)
@@ -34,6 +42,33 @@ class SeoArticle(BaseModel):
             "4. 最終總結建議：給出明確的「如果你是XX型玩家，建議直接選哪一台」的購買結論。"
         )
     )
+
+def call_gemini_with_fallback(prompt: str, config: types.GenerateContentConfig):
+    last_err = None
+    for model in MODEL_CHAIN:
+        for attempt in range(1, 4):
+            try:
+                print(f"🤖 呼叫模型 {model}（第 {attempt}/3 次）...")
+                return gemini_client.models.generate_content(
+                    model=model,
+                    contents=prompt,
+                    config=config,
+                )
+            except errors.APIError as exc:
+                last_err = exc
+                if exc.code == 404:
+                    print(f"⚠️ 模型 {model} 無法使用（404），切換下一個備援模型...")
+                    break
+                if exc.code in RETRYABLE_CODES:
+                    if attempt < 3:
+                        wait_sec = min(15.0, (2 ** attempt) + random.uniform(0.5, 2.0))
+                        print(f"⏳ 模型 {model} 回傳 {exc.code}，等待 {wait_sec:.1f} 秒後重試...")
+                        time.sleep(wait_sec)
+                        continue
+                    print(f"⚠️ 模型 {model} 連續 {exc.code}，切換下一個備援模型...")
+                    break
+                raise
+    raise last_err
 
 def generate_seo_article():
     categories = ["磨豆機", "義式機", "手沖器材", "烘豆機", "咖啡配件"]
@@ -73,16 +108,17 @@ def generate_seo_article():
     {gear_context}
     """
 
-    ai_resp = gemini_client.models.generate_content(
-        model="gemini-3.5-flash-lite",
-        contents=prompt,
-        config=types.GenerateContentConfig(
-            response_mime_type="application/json",
-            response_schema=SeoArticle,
-        ),
+    config = types.GenerateContentConfig(
+        response_mime_type="application/json",
+        response_schema=SeoArticle,
     )
+    ai_resp = call_gemini_with_fallback(prompt, config)
 
-    article_data = json.loads(ai_resp.text)
+    if getattr(ai_resp, "parsed", None) is not None:
+        article_data = ai_resp.parsed.model_dump()
+    else:
+        article_data = json.loads(ai_resp.text)
+
     related_ids = [g["id"] for g in gears]
     cover_img = gears[0].get("thumbnail_url") or ""
 
